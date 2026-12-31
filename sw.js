@@ -1,4 +1,4 @@
-const CACHE_NAME = "lanestat-cache-v1";
+const CACHE_NAME = "lanestat-cache-v18";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
@@ -12,10 +12,14 @@ self.addEventListener("install", function (event) {
   event.waitUntil(
     caches.open(CACHE_NAME).then(function (cache) {
       return cache.addAll(PRECACHE_URLS);
-    }).then(function () {
-      return self.skipWaiting();
     })
   );
+});
+
+self.addEventListener("message", function (event) {
+  if (event && event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener("activate", function (event) {
@@ -51,12 +55,13 @@ self.addEventListener("fetch", function (event) {
     return;
   }
 
+  const isCatalogJson = url.pathname.endsWith("/hero-images.json");
   const isNavigation = request.mode === "navigate"
     || request.destination === "document"
     || url.pathname.endsWith("/")
     || url.pathname.endsWith("/index.html");
 
-  if (isNavigation) {
+  if (isNavigation || isCatalogJson) {
     event.respondWith(
       fetch(request).then(function (networkResponse) {
         if (networkResponse && networkResponse.ok && networkResponse.type === "basic") {
@@ -71,6 +76,9 @@ self.addEventListener("fetch", function (event) {
         }
         return networkResponse;
       }).catch(function () {
+        if (isCatalogJson) {
+          return caches.match(request);
+        }
         return caches.match(request).then(function (cached) {
           return cached || caches.match("./index.html").then(function (indexCached) {
             return indexCached || caches.match("./");
